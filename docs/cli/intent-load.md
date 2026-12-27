@@ -34,6 +34,7 @@ id: intent-load
 ### Selection
 
 - Prefers local packages when `--global` is used and the same package exists locally and globally
+- Uses the app's selected package version even when another version at the workspace root offers additional skills
 - Accepts an unambiguous short skill name when a package-prefixed skill exists
 
 ### Output

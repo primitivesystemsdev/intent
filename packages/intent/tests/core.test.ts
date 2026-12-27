@@ -1021,6 +1021,42 @@ describe('loadIntentSkill', () => {
     )
   })
 
+  it('does not load a missing app skill from the workspace root', () => {
+    const cwd = join(root, 'packages', 'app')
+    writeJson(join(root, 'package.json'), {
+      private: true,
+      workspaces: ['packages/*'],
+      dependencies: { calc: '2.0.0' },
+    })
+    writeJson(join(cwd, 'package.json'), {
+      name: 'app',
+      dependencies: { calc: '1.0.0' },
+    })
+    writeInstalledIntentPackage(cwd, {
+      name: 'calc',
+      version: '1.0.0',
+      skillName: 'core',
+      description: 'Basic calculations',
+    })
+    writeInstalledIntentPackage(root, {
+      name: 'calc',
+      version: '2.0.0',
+      skillName: 'forecast',
+      description: 'Forecasting',
+    })
+
+    expect(listIntentSkills({ cwd }).skills.map((skill) => skill.use)).toEqual([
+      'calc#core',
+    ])
+    expect(loadIntentSkill('calc#core', { cwd }).version).toBe('1.0.0')
+    expect(() => loadIntentSkill('calc#forecast', { cwd })).toThrow(
+      expect.objectContaining({ code: 'skill-not-found' }),
+    )
+    expect(loadIntentSkill('calc#forecast', { cwd: root }).version).toBe(
+      '2.0.0',
+    )
+  })
+
   it('loads a dependency declared by a workspace package without a root link', () => {
     const appDir = join(root, 'packages', 'app')
     const storeDir = join(root, '.store', '@tanstack', 'query')

@@ -184,13 +184,13 @@ function resolveScannedPackageSkill(
   }
 }
 
-function resolveFromPackageRoots(
+function findPackageAtRoots(
   packageRoots: Array<string>,
   parsedUse: SkillUse,
   cwd: string,
   fsCache: IntentFsCache,
   listAllSkills: boolean,
-): FastPathResolveResult | null {
+): ReturnType<typeof scanIntentPackageAtRoot> | null {
   const skillNameHint = listAllSkills ? undefined : parsedUse.skillName
   for (const packageRoot of packageRoots) {
     const scanned = scanIntentPackageAtRoot(packageRoot, {
@@ -200,8 +200,9 @@ function resolveFromPackageRoots(
       projectRoot: cwd,
       skillNameHint,
     })
-    const directResolved = resolveScannedPackageSkill(scanned, parsedUse)
-    if (directResolved) return directResolved
+    // Pick the package before matching skills, as list does. If the skill
+    // is missing, let the full scan decide which version to use.
+    if (scanned.package?.name === parsedUse.packageName) return scanned
   }
 
   return null
@@ -229,20 +230,20 @@ export function resolveSkillUseFastPath(
     if (dir && findPnpFileInDir(dir)) return null
   }
 
-  const directResolved = resolveFromPackageRoots(
+  const direct = findPackageAtRoots(
     getDirectLoadFastPathCandidateDirs(parsedUse.packageName, context, cwd),
     parsedUse,
     cwd,
     fsCache,
     listAllSkills,
   )
-  if (directResolved) return directResolved
+  if (direct) return resolveScannedPackageSkill(direct, parsedUse)
 
   if (!context.workspaceRoot) {
     return null
   }
 
-  return resolveFromPackageRoots(
+  const workspace = findPackageAtRoots(
     getWorkspaceLoadFastPathCandidateDirs(
       parsedUse.packageName,
       context,
@@ -253,4 +254,5 @@ export function resolveSkillUseFastPath(
     fsCache,
     listAllSkills,
   )
+  return workspace ? resolveScannedPackageSkill(workspace, parsedUse) : null
 }
